@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile for besties",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "nickname": { "type": "string" },
+        "avatar": { "type": "string" },
+        "statusText": { "type": "string" },
+        "battery": { "type": "number" },
+        "isCharging": { "type": "boolean" },
+        "locationName": { "type": "string" },
+        "vibe": { "type": "string" },
+        "lastActive": { "type": "string" },
+        "isViewingRadar": { "type": "boolean" },
+        "radarLastSeen": { "type": "number" },
+        "isAvailableForMeetup": { "type": "boolean" }
+      },
+      "required": ["id", "name"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Encrypted message exchanged between besties",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "text": { "type": "string" },
+        "mediaType": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "voiceDurationSeconds": { "type": "number" },
+        "timestamp": { "type": "string" },
+        "status": { "type": "string" },
+        "disappearing": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "senderId"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour disappearing story moment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "mediaType": { "type": "string" },
+        "caption": { "type": "string" },
+        "tag": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "likes": { "type": "number" }
+      },
+      "required": ["id", "authorId", "mediaUrl", "createdAt", "expiresAt"]
+    },
+    "Reel": {
+      "title": "Reel",
+      "description": "Short vertical video sharing item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "caption": { "type": "string" },
+        "musicTitle": { "type": "string" },
+        "artist": { "type": "string" },
+        "likes": { "type": "number" },
+        "shares": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "authorId", "thumbnailUrl", "caption"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "Shared customizable photo album",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "themeColor": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title"]
+    },
+    "Duo": {
+      "title": "Duo",
+      "description": "Duo friendship statistics and daily answers",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "establishedDate": { "type": "string" },
+        "daysTogether": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "todayPrompt": { "type": "string" },
+        "todayQuote": { "type": "string" },
+        "alexAnswer": { "type": "string" },
+        "mayaAnswer": { "type": "string" },
+        "wallpaperId": { "type": "string" }
+      },
+      "required": ["name", "daysTogether"]
+    },
+    "DailyHighlight": {
+      "title": "DailyHighlight",
+      "description": "Daily highlight post shared between besties",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "authorId", "title", "caption", "createdAt"]
+    },
+    "HighlightReaction": {
+      "title": "HighlightReaction",
+      "description": "Custom emoji or friend-specific sticker reaction on a daily highlight post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "highlightId": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "reactionId": { "type": "string" },
+        "label": { "type": "string" },
+        "emoji": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "highlightId", "userId", "type", "reactionId", "label", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Bestie user profiles"
+    },
+    "/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Encrypted chat messages between besties"
+    },
+    "/stories/{storyId}": {
+      "schema": "Story",
+      "description": "24-hour stories"
+    },
+    "/reels/{reelId}": {
+      "schema": "Reel",
+      "description": "Short video reels"
+    },
+    "/albums/{albumId}": {
+      "schema": "Album",
+      "description": "Collaborative shared albums"
+    },
+    "/duo/{duoId}": {
+      "schema": "Duo",
+      "description": "Duo connection settings and prompt answers"
+    },
+    "/highlights/{highlightId}": {
+      "schema": "DailyHighlight",
+      "description": "Daily highlight posts"
+    },
+    "/reactions/{reactionId}": {
+      "schema": "HighlightReaction",
+      "description": "Custom emoji and sticker reactions on daily highlights"
+    }
+  }
+}

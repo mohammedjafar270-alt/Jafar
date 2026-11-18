@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create, update: if isValidId(userId) && request.resource.data.name is string;
+      allow delete: if false;
+    }
+
+    // Chat Messages
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId);
+      allow list: if true;
+      allow create, update: if isValidId(messageId);
+      allow delete: if isValidId(messageId);
+    }
+
+    // 24h Stories
+    match /stories/{storyId} {
+      allow get: if isValidId(storyId);
+      allow list: if true;
+      allow create, update: if isValidId(storyId);
+      allow delete: if isValidId(storyId);
+    }
+
+    // Reels
+    match /reels/{reelId} {
+      allow get: if isValidId(reelId);
+      allow list: if true;
+      allow create, update: if isValidId(reelId);
+      allow delete: if isValidId(reelId);
+    }
+
+    // Shared Albums
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId);
+      allow list: if true;
+      allow create, update: if isValidId(albumId);
+      allow delete: if isValidId(albumId);
+    }
+
+    // Duo Status & Prompt answers
+    match /duo/{duoId} {
+      allow get: if isValidId(duoId);
+      allow list: if true;
+      allow create, update: if isValidId(duoId);
+      allow delete: if false;
+    }
+
+    // Daily Highlights Posts
+    match /highlights/{highlightId} {
+      allow get: if isValidId(highlightId);
+      allow list: if true;
+      allow create, update: if isValidId(highlightId)
+        && request.resource.data.authorId is string
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 1000;
+      allow delete: if isValidId(highlightId);
+    }
+
+    // Quick Reactions on Highlights
+    match /reactions/{reactionId} {
+      allow get: if isValidId(reactionId);
+      allow list: if true;
+      allow create, update: if isValidId(reactionId)
+        && request.resource.data.highlightId is string
+        && request.resource.data.userId is string
+        && request.resource.data.type in ['emoji', 'sticker']
+        && request.resource.data.label is string
+        && request.resource.data.label.size() <= 80;
+      allow delete: if isValidId(reactionId);
+    }
+
+    // Test connection doc
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Bestie & Bestu",
+  "description": "The dedicated space for best friends to share daily highlights, 24h stories, reels, encrypted private messaging, voice calling, live meetup location, and shared memories.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
