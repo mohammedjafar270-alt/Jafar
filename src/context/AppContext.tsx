@@ -23,6 +23,9 @@ import {
   DailyHighlightPost,
   HighlightReaction,
   ReactionType,
+  SocialConnection,
+  SocialPlatform,
+  BroadcastNotification,
 } from '../types';
 import {
   INITIAL_PROFILES,
@@ -94,8 +97,10 @@ interface AppContextType {
   setIsWallpaperModalOpen: (open: boolean) => void;
 
   // Active view tab
-  activeTab: 'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums';
-  setActiveTab: (tab: 'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums') => void;
+  activeTab: 'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums' | 'connect';
+  setActiveTab: (
+    tab: 'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums' | 'connect'
+  ) => void;
 
   // Persona switching
   currentUserId: PersonaId;
@@ -174,6 +179,32 @@ interface AppContextType {
     }
   ) => void;
   removeHighlightReaction: (highlightId: string) => void;
+
+  // Social Connect (Instagram / Facebook) & All-User Broadcast Notifications
+  socialConnections: SocialConnection[];
+  broadcastNotifications: BroadcastNotification[];
+  unreadBroadcastCount: number;
+  activeToastBroadcast: BroadcastNotification | null;
+  dismissToastBroadcast: () => void;
+  connectSocialAccount: (payload: {
+    platform: SocialPlatform;
+    displayName: string;
+    handle: string;
+    profileUrl?: string;
+    avatarUrl?: string;
+    authSource: 'oauth' | 'profile_link';
+    notificationsEnabled?: boolean;
+    userId?: string;
+  }) => void;
+  toggleConnectionNotifications: (connectionId: string) => void;
+  disconnectSocialAccount: (connectionId: string) => void;
+  sendBroadcastNotification: (payload: {
+    title: string;
+    message: string;
+    targetAudience: 'all' | SocialPlatform;
+  }) => BroadcastNotification;
+  markBroadcastRead: (notificationId: string) => void;
+  markAllBroadcastsRead: () => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -286,7 +317,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // Tab
-  const [activeTab, setActiveTab] = useState<'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums'>('highlights');
+  const [activeTab, setActiveTab] = useState<
+    'highlights' | 'stories' | 'reels' | 'chat' | 'location' | 'albums' | 'connect'
+  >('highlights');
 
   // Persona
   const [currentUserId, setCurrentUserId] = useState<PersonaId>('alex');
@@ -1255,6 +1288,291 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  // Social Connect (Instagram / Facebook) & All-User Broadcast Notifications
+  const [socialConnections, setSocialConnections] = useState<SocialConnection[]>([]);
+  const [broadcastNotifications, setBroadcastNotifications] = useState<BroadcastNotification[]>([]);
+  const [activeToastBroadcast, setActiveToastBroadcast] = useState<BroadcastNotification | null>(
+    null
+  );
+  const seenBroadcastIdsRef = useRef<Set<string>>(new Set());
+  const hasInitializedBroadcastsRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'socialConnections'),
+        snapshot => {
+          const list: SocialConnection[] = [];
+          snapshot.forEach(docSnap => {
+            const data = docSnap.data() as SocialConnection;
+            if (data && data.id) {
+              list.push(data);
+            }
+          });
+          list.sort((a, b) => (b.connectedAt || 0) - (a.connectedAt || 0));
+          setSocialConnections(list);
+        },
+        error => {
+          handleFirestoreError(error, OperationType.GET, 'socialConnections');
+        }
+      );
+      return () => unsub();
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'broadcastNotifications'),
+        snapshot => {
+          const list: BroadcastNotification[] = [];
+          snapshot.forEach(docSnap => {
+            const data = docSnap.data() as Partial<BroadcastNotification>;
+            if (data && data.id) {
+              list.push({
+                senderId: data.senderId || 'system',
+                senderName: data.senderName || 'Bestie Member',
+                targetAudience: data.targetAudience || 'all',
+                title: data.title || 'New Notification',
+                message: data.message || '',
+                recipientCount: typeof data.recipientCount === 'number' ? data.recipientCount : 0,
+                createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+                readBy: Array.isArray(data.readBy) ? data.readBy : [],
+                id: data.id,
+              });
+            }
+          });
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          setBroadcastNotifications(list);
+
+          if (!hasInitializedBroadcastsRef.current) {
+            list.forEach(item => seenBroadcastIdsRef.current.add(item.id));
+            hasInitializedBroadcastsRef.current = true;
+          } else {
+            const newestUnseen = list.find(item => !seenBroadcastIdsRef.current.has(item.id));
+            if (newestUnseen) {
+              seenBroadcastIdsRef.current.add(newestUnseen.id);
+              setActiveToastBroadcast(newestUnseen);
+              playMessageSentSound();
+              if (
+                typeof window !== 'undefined' &&
+                'Notification' in window &&
+                Notification.permission === 'granted'
+              ) {
+                try {
+                  new Notification(newestUnseen.title, {
+                    body: `${newestUnseen.senderName}: ${newestUnseen.message}`,
+                  });
+                } catch {
+                  // ignore browser notification restriction
+                }
+              }
+            }
+          }
+        },
+        error => {
+          handleFirestoreError(error, OperationType.GET, 'broadcastNotifications');
+        }
+      );
+      return () => unsub();
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const dismissToastBroadcast = () => setActiveToastBroadcast(null);
+
+  const connectSocialAccount = (payload: {
+    platform: SocialPlatform;
+    displayName: string;
+    handle: string;
+    profileUrl?: string;
+    avatarUrl?: string;
+    authSource: 'oauth' | 'profile_link';
+    notificationsEnabled?: boolean;
+    userId?: string;
+  }) => {
+    const cleanHandle = payload.handle.trim();
+    const ownerId = payload.userId || firebaseUser?.uid || currentUserId;
+    const slugHandle = cleanHandle.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() || 'user';
+    const docId = `${ownerId}_${payload.platform}_${slugHandle}`.slice(0, 120);
+
+    const connection: SocialConnection = {
+      id: docId,
+      userId: ownerId,
+      displayName: payload.displayName.trim() || currentUser.name,
+      platform: payload.platform,
+      handle:
+        payload.platform === 'instagram' && !cleanHandle.startsWith('@')
+          ? `@${cleanHandle}`
+          : cleanHandle,
+      authSource: payload.authSource,
+      notificationsEnabled: payload.notificationsEnabled ?? true,
+      connectedAt: Date.now(),
+      ...(payload.profileUrl?.trim() ? { profileUrl: payload.profileUrl.trim() } : {}),
+      ...(payload.avatarUrl?.trim() ? { avatarUrl: payload.avatarUrl.trim() } : {}),
+    };
+
+    setSocialConnections(prev => [connection, ...prev.filter(c => c.id !== connection.id)]);
+    playHeartSound();
+
+    try {
+      setDoc(doc(db, 'socialConnections', connection.id), connection, { merge: true }).catch(err =>
+        handleFirestoreError(err, OperationType.WRITE, `socialConnections/${connection.id}`)
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleConnectionNotifications = (connectionId: string) => {
+    setSocialConnections(prev =>
+      prev.map(conn => {
+        if (conn.id === connectionId) {
+          const updated: SocialConnection = {
+            ...conn,
+            notificationsEnabled: !conn.notificationsEnabled,
+          };
+          try {
+            setDoc(doc(db, 'socialConnections', connectionId), updated, { merge: true }).catch(
+              err => handleFirestoreError(err, OperationType.UPDATE, `socialConnections/${connectionId}`)
+            );
+          } catch {
+            // ignore
+          }
+          return updated;
+        }
+        return conn;
+      })
+    );
+  };
+
+  const disconnectSocialAccount = (connectionId: string) => {
+    setSocialConnections(prev => prev.filter(c => c.id !== connectionId));
+    try {
+      deleteDoc(doc(db, 'socialConnections', connectionId)).catch(err =>
+        handleFirestoreError(err, OperationType.DELETE, `socialConnections/${connectionId}`)
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const sendBroadcastNotification = (payload: {
+    title: string;
+    message: string;
+    targetAudience: 'all' | SocialPlatform;
+  }): BroadcastNotification => {
+    const now = Date.now();
+    const matchingRecipients = socialConnections.filter(
+      c =>
+        c.notificationsEnabled &&
+        (payload.targetAudience === 'all' || c.platform === payload.targetAudience)
+    );
+    const activeViewerId = firebaseUser?.uid || currentUserId;
+
+    const notification: BroadcastNotification = {
+      id: `notif-${now}`,
+      senderId: activeViewerId,
+      senderName: currentUser.name,
+      targetAudience: payload.targetAudience,
+      title: payload.title.trim(),
+      message: payload.message.trim(),
+      recipientCount: matchingRecipients.length,
+      createdAt: now,
+      readBy: [activeViewerId],
+    };
+
+    seenBroadcastIdsRef.current.add(notification.id);
+    setBroadcastNotifications(prev => [notification, ...prev]);
+    setActiveToastBroadcast(notification);
+    playMessageSentSound();
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        new Notification(notification.title, {
+          body: `${notification.senderName} · Sent to ${notification.recipientCount} connected user(s): ${notification.message}`,
+        });
+      } catch {
+        // ignore browser notification restriction
+      }
+    }
+
+    try {
+      setDoc(doc(db, 'broadcastNotifications', notification.id), notification).catch(err =>
+        handleFirestoreError(err, OperationType.WRITE, `broadcastNotifications/${notification.id}`)
+      );
+    } catch {
+      // ignore
+    }
+
+    return notification;
+  };
+
+  const markBroadcastRead = (notificationId: string) => {
+    const activeViewerId = firebaseUser?.uid || currentUserId;
+    setBroadcastNotifications(prev =>
+      prev.map(item => {
+        if (item.id === notificationId && !item.readBy.includes(activeViewerId)) {
+          const updated: BroadcastNotification = {
+            ...item,
+            readBy: [...item.readBy, activeViewerId],
+          };
+          try {
+            setDoc(doc(db, 'broadcastNotifications', notificationId), updated, {
+              merge: true,
+            }).catch(err =>
+              handleFirestoreError(
+                err,
+                OperationType.UPDATE,
+                `broadcastNotifications/${notificationId}`
+              )
+            );
+          } catch {
+            // ignore
+          }
+          return updated;
+        }
+        return item;
+      })
+    );
+  };
+
+  const markAllBroadcastsRead = () => {
+    const activeViewerId = firebaseUser?.uid || currentUserId;
+    setBroadcastNotifications(prev =>
+      prev.map(item => {
+        if (!item.readBy.includes(activeViewerId)) {
+          const updated: BroadcastNotification = {
+            ...item,
+            readBy: [...item.readBy, activeViewerId],
+          };
+          try {
+            setDoc(doc(db, 'broadcastNotifications', item.id), updated, { merge: true }).catch(
+              err =>
+                handleFirestoreError(err, OperationType.UPDATE, `broadcastNotifications/${item.id}`)
+            );
+          } catch {
+            // ignore
+          }
+          return updated;
+        }
+        return item;
+      })
+    );
+  };
+
+  const activeViewerIdForUnread = firebaseUser?.uid || currentUserId;
+  const unreadBroadcastCount = broadcastNotifications.filter(
+    item => !item.readBy.includes(activeViewerIdForUnread)
+  ).length;
+
   return (
     <AppContext.Provider
       value={{
@@ -1316,6 +1634,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         createHighlight,
         setHighlightReaction,
         removeHighlightReaction,
+        socialConnections,
+        broadcastNotifications,
+        unreadBroadcastCount,
+        activeToastBroadcast,
+        dismissToastBroadcast,
+        connectSocialAccount,
+        toggleConnectionNotifications,
+        disconnectSocialAccount,
+        sendBroadcastNotification,
+        markBroadcastRead,
+        markAllBroadcastsRead,
       }}
     >
       {children}

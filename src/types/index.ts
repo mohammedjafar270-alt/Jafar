@@ -195,3 +195,29 @@ export interface DailyHighlightPost {
   createdAt: number;
 }
 
+export type SocialPlatform = 'instagram' | 'facebook';
+
+export interface SocialConnection {
+  id: string;
+  userId: string;
+  displayName: string;
+  platform: SocialPlatform;
+  handle: string;
+  profileUrl?: string;
+  avatarUrl?: string;
+  authSource: 'oauth' | 'profile_link';
+  notificationsEnabled: boolean;
+  connectedAt: number;
+}
+
+export interface BroadcastNotification {
+  id: string;
+  senderId: string;
+  senderName: string;
+  targetAudience: 'all' | SocialPlatform;
+  title: string;
+  message: string;
+  recipientCount: number;
+  createdAt: number;
+  readBy: string[];
+}

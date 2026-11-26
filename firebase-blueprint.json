@@ -136,6 +136,40 @@
         "createdAt": { "type": "number" }
       },
       "required": ["id", "highlightId", "userId", "type", "reactionId", "label", "createdAt"]
+    },
+    "SocialConnection": {
+      "title": "SocialConnection",
+      "description": "Connected Instagram or Facebook account opted in to notifications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "platform": { "type": "string" },
+        "handle": { "type": "string" },
+        "profileUrl": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "authSource": { "type": "string" },
+        "notificationsEnabled": { "type": "boolean" },
+        "connectedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "displayName", "platform", "handle", "notificationsEnabled", "connectedAt"]
+    },
+    "BroadcastNotification": {
+      "title": "BroadcastNotification",
+      "description": "Notification sent to all connected Instagram and Facebook users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "recipientCount": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "senderId", "senderName", "targetAudience", "title", "message", "recipientCount", "createdAt"]
     }
   },
   "firestore": {
@@ -170,6 +204,14 @@
     "/reactions/{reactionId}": {
       "schema": "HighlightReaction",
       "description": "Custom emoji and sticker reactions on daily highlights"
+    },
+    "/socialConnections/{connectionId}": {
+      "schema": "SocialConnection",
+      "description": "Connected Instagram and Facebook user accounts"
+    },
+    "/broadcastNotifications/{notificationId}": {
+      "schema": "BroadcastNotification",
+      "description": "Notifications sent to all connected users"
     }
   }
 }

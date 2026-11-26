@@ -11,6 +11,8 @@ import { MeetupRadar } from './components/location/MeetupRadar';
 import { SharedAlbums } from './components/albums/SharedAlbums';
 import { CallModal } from './components/calling/CallModal';
 import { WallpaperModal } from './components/WallpaperModal';
+import { SocialConnectHub } from './components/social/SocialConnectHub';
+import { BroadcastToast } from './components/social/BroadcastToast';
 import { WALLPAPER_PRESETS } from './data/wallpapers';
 
 const MainContent: React.FC = () => {
@@ -65,11 +67,13 @@ const MainContent: React.FC = () => {
           {activeTab === 'chat' && <EncryptedChat />}
           {activeTab === 'location' && <MeetupRadar />}
           {activeTab === 'albums' && <SharedAlbums />}
+          {activeTab === 'connect' && <SocialConnectHub />}
         </main>
 
         <MobileBottomNav />
       </div>
 
+      <BroadcastToast />
       <CallModal />
       <StoryViewer />
       <WallpaperModal />

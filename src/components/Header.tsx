@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Phone, Moon, Sun, ArrowLeftRight, Heart, Video, Palette } from 'lucide-react';
+import { Phone, Moon, Sun, ArrowLeftRight, Heart, Video, Palette, Bell } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const {
@@ -19,6 +19,7 @@ export const Header: React.FC = () => {
     signInWithGoogle,
     signOutUser,
     setIsWallpaperModalOpen,
+    unreadBroadcastCount,
   } = useApp();
 
   return (
@@ -43,6 +44,7 @@ export const Header: React.FC = () => {
               { id: 'chat', label: 'Encrypted Chat' },
               { id: 'location', label: 'Meetup Radar' },
               { id: 'albums', label: 'Shared Albums' },
+              { id: 'connect', label: 'Connect' },
             ].map(tab => (
               <button
                 key={tab.id}
@@ -84,6 +86,25 @@ export const Header: React.FC = () => {
                 {isOffline ? 'Offline · Cached' : isOnlineSynced ? 'Cloud Online' : 'Connecting'}
               </span>
             </div>
+
+            {/* Notifications & Social Connect Trigger */}
+            <button
+              onClick={() => setActiveTab('connect')}
+              title="Instagram & Facebook Connect · All-User Notifications"
+              aria-label="Open Social Connect and Notifications"
+              className={`relative p-2 rounded-xl border transition-colors ${
+                activeTab === 'connect'
+                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
+                  : 'border-slate-200/80 dark:border-slate-700/80 bg-white/75 dark:bg-slate-800/75 text-slate-700 dark:text-slate-200 hover:border-rose-300 dark:hover:border-rose-700'
+              }`}
+            >
+              <Bell className="w-4 h-4" />
+              {unreadBroadcastCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {unreadBroadcastCount > 9 ? '9+' : unreadBroadcastCount}
+                </span>
+              )}
+            </button>
 
             {/* Wallpaper Studio Trigger */}
             <button
